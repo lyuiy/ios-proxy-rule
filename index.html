@@ -1,0 +1,128 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>NDJSON 按 bundleID 提取域名、IP</title>
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="tailwind.css" />
+    <script src="iOS-rules.js" defer></script>
+  </head>
+  <body class="bg-gray-50 min-h-screen font-sans text-gray-800">
+    <main class="max-w-3xl mx-auto p-6">
+      <h1 class="text-3xl font-semibold mb-4">分流规则生成器</h1>
+
+      <ul class="list-disc pl-5 mb-6 text-gray-600">
+        <li>
+          通过 iOS App 隐私报告，按 bundleID 提取域名、IP，来生成一个分流规则
+        </li>
+        <li>
+          该脚本纯前端本地运行，不会上传用户隐私数据，可打开控制台查看源码和网络请求
+        </li>
+      </ul>
+      <h2 class="text-1xl font-semibold mb-4">小提示🔔：</h2>
+      <ol class="list-decimal pl-5 mb-6 text-gray-600">
+        <li>需要打开 设置 -> 隐私与安全性 -> App 隐私报告 -> 右上角导出。</li>
+        <li>
+          选取 .ndjson 文件 -> 选择 bundleID -> 选择输出格式 -> 开始处理 即可。
+        </li>
+        <li>然后可点击下载生成的规则文件</li>
+      </ol>
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2"
+          >选择输入文件（.ndjson）</label
+        >
+        <input
+          id="fileInput"
+          type="file"
+          accept=".ndjson,.jsonl,.json"
+          class="block w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:bg-blue-600 file:text-white"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+        <label class="block">
+          <span class="text-sm font-medium text-gray-700">bundleID</span>
+          <select
+            id="bundleInput"
+            class="mt-1 block w-full rounded border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2"
+          >
+            <option value="">选择应用列表</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium text-gray-700">输出文件名</span>
+          <input
+            id="outName"
+            type="text"
+            value="domains.txt"
+            class="mt-1 block w-full rounded border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2"
+          />
+        </label>
+      </div>
+
+      <!-- 输出格式选择 -->
+      <div class="mb-4">
+        <span class="text-sm font-medium text-gray-700">输出格式</span>
+        <div class="flex flex-wrap gap-4 mt-1.5">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-sm">
+            <input type="radio" name="format" value="surge" checked class="accent-blue-600" />
+            Surge
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-sm">
+            <input type="radio" name="format" value="loon" class="accent-blue-600" />
+            Loon
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-sm">
+            <input type="radio" name="format" value="qx" class="accent-blue-600" />
+            Quantumult X
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-sm">
+            <input type="radio" name="format" value="clash" class="accent-blue-600" />
+            Clash
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-sm">
+            <input type="radio" name="format" value="v2rayn" class="accent-blue-600" />
+            V2RayN
+          </label>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 mb-3">
+        <button
+          id="startBtn"
+          class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+        >
+          开始处理
+        </button>
+        <button
+          id="clearBtn"
+          class="bg-gray-200 text-gray-800 px-4 py-2 rounded hover:bg-gray-300"
+        >
+          清空结果
+        </button>
+        <a id="downloadLink" class="hidden text-blue-600 underline ml-2"
+          >下载结果</a
+        >
+      </div>
+
+      <div id="status" class="text-sm text-gray-500 mb-3">
+        等待文件与 bundleID 设置
+      </div>
+
+      <label class="block text-sm font-medium text-gray-700 mb-2"
+        >日志 / 预览</label
+      >
+      <textarea
+        id="log"
+        readonly
+        class="w-full h-48 p-3 border rounded resize-vertical bg-white text-sm text-gray-800"
+      ></textarea>
+    </main>
+    <footer class="mx-auto text-center p-6 text-sm text-gray-400">
+      <p class="font-medium text-gray-500 mb-1">关于</p>
+      <p>这个工具是从 iOS 隐私报告里提取某个 App 的网络请求域名和 IP，生成代理工具的分流规则。</p>
+      <p class="mt-1">纯本地运行，不上传任何数据。</p>
+    </footer>
+  </body>
+</html>

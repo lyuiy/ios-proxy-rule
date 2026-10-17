@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>NDJSON 按 bundleID 提取域名、IP</title>
+    <title>iOS 隐私报告网络请求提取器</title>
     <link rel="icon" href="favicon.svg" />
     <link rel="stylesheet" href="tailwind.css" />
     <script src="iOS-rules.js" defer></script>
@@ -14,7 +14,7 @@
 
       <ul class="list-disc pl-5 mb-6 text-gray-600">
         <li>
-          通过 iOS App 隐私报告，按 bundleID 提取域名、IP，来生成一个分流规则
+          通过 iOS App 隐私报告，按 App 或全部 App 提取网络请求域名、IP，生成分流规则
         </li>
         <li>
           该脚本纯前端本地运行，不会上传用户隐私数据，可打开控制台查看源码和网络请求
@@ -24,7 +24,7 @@
       <ol class="list-decimal pl-5 mb-6 text-gray-600">
         <li>需要打开 设置 -> 隐私与安全性 -> App 隐私报告 -> 右上角导出。</li>
         <li>
-          选取 .ndjson 文件 -> 选择 bundleID -> 选择输出格式 -> 开始处理 即可。
+          选取 .ndjson 文件 -> 选择单个 App 或“全部 App” -> 选择输出格式 -> 开始处理。
         </li>
         <li>然后可点击下载生成的规则文件</li>
       </ol>
@@ -42,7 +42,7 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
         <label class="block">
-          <span class="text-sm font-medium text-gray-700">bundleID</span>
+          <span class="text-sm font-medium text-gray-700">App / bundleID</span>
           <select
             id="bundleInput"
             class="mt-1 block w-full rounded border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2"

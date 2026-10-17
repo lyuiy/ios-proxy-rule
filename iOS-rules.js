@@ -143,7 +143,7 @@ function updateOutputName() {
     outNameInput.value = "domains" + ext;
     return;
   }
-  var name = bundle[bundleID] || bundleID;
+  var name = bundleID === "__ALL__" ? "全部App" : (bundle[bundleID] || bundleID);
   outNameInput.value = name + ext;
 }
 
@@ -261,22 +261,46 @@ function aggregateIPsTo24(ipArray) {
   return result.concat(others.sort());
 }
 
-function extractUniqueIdentifiers(ndjsonText) {
-  var uniqueIdentifiers = {};
+function getRecordBundleID(record) {
+  if (!record || typeof record !== "object") return "";
+  if (typeof record.bundleID === "string" && record.bundleID.trim()) {
+    return record.bundleID.trim();
+  }
+  if (record.accessor && typeof record.accessor.identifier === "string") {
+    return record.accessor.identifier.trim();
+  }
+  return "";
+}
+
+function analyzeReport(ndjsonText) {
+  var networkIdentifiers = {};
+  var accessIdentifiers = {};
+  var stats = { lines: 0, invalid: 0, network: 0, access: 0, domains: 0 };
   var lines = ndjsonText.split("\n");
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i].trim();
     if (!line) continue;
+    stats.lines++;
     try {
       var record = JSON.parse(line);
-      if (record.accessor && record.accessor.identifier) {
-        uniqueIdentifiers[record.accessor.identifier] = true;
+      var identifier = getRecordBundleID(record);
+      if (record.type === "networkActivity" || record.domain) {
+        stats.network++;
+        if (record.domain) stats.domains++;
+        if (identifier) networkIdentifiers[identifier] = true;
+      } else if (record.type === "access" || record.accessor) {
+        stats.access++;
+        if (identifier) accessIdentifiers[identifier] = true;
       }
     } catch (error) {
-      console.warn("解析 JSON 行失败，已跳过:", line, error);
+      stats.invalid++;
     }
   }
-  return Object.keys(uniqueIdentifiers);
+  return {
+    networkIdentifiers: Object.keys(networkIdentifiers).sort(),
+    accessIdentifiers: Object.keys(accessIdentifiers).sort(),
+    stats: stats,
+  };
 }
 
 function generateSurgeOutput(domains, aggregatedIPv4, ipv6s) {
@@ -335,11 +359,24 @@ var FORMAT_GENERATORS = {
   v2rayn: generateV2RayNOutput,
 };
 
+function recordMatchesTarget(data, targetBundleID) {
+  return targetBundleID === "__ALL__" || getRecordBundleID(data) === targetBundleID;
+}
+
+function collectNetworkDomain(data, targetBundleID, unique) {
+  if (!data || !recordMatchesTarget(data, targetBundleID)) return false;
+  if (typeof data.domain !== "string" || !data.domain.trim()) return false;
+  unique[data.domain.trim()] = true;
+  return true;
+}
+
 function processFile(file, targetBundleID, format) {
   return new Promise(function(resolve) {
     appendLog("开始处理：" + file.name);
     appendLog("输出格式：" + (FORMAT_NAME[format] || format));
-    statusEl.textContent = "正在筛选 bundleID: \"" + targetBundleID + "\"";
+    statusEl.textContent = targetBundleID === "__ALL__"
+      ? "正在提取全部 App 的网络请求"
+      : "正在筛选 bundleID: \"" + targetBundleID + "\"";
 
     var unique = {};
     var lineCount = 0;
@@ -353,14 +390,11 @@ function processFile(file, targetBundleID, format) {
         if (!line.trim()) continue;
         try {
           var data = JSON.parse(line);
-          if (data.bundleID === targetBundleID && data.domain) {
-            unique[data.domain.trim()] = true;
-            matchedCount++;
-          }
+          if (collectNetworkDomain(data, targetBundleID, unique)) matchedCount++;
         } catch (e) { /* ignore */ }
       }
 
-      statusEl.textContent = "完成：共读取 " + lineCount + " 行，提取 " + Object.keys(unique).length + " 个不重复记录";
+      statusEl.textContent = "完成：共读取 " + lineCount + " 行，匹配 " + matchedCount + " 条网络活动，提取 " + Object.keys(unique).length + " 个不重复记录";
       appendLog(statusEl.textContent);
 
       var sorted = Object.keys(unique).sort();
@@ -429,10 +463,7 @@ function processFile(file, targetBundleID, format) {
             if (!line.trim()) continue;
             try {
               var data = JSON.parse(line);
-              if (data.bundleID === targetBundleID && data.domain) {
-                unique[data.domain.trim()] = true;
-                matchedCount++;
-              }
+              if (collectNetworkDomain(data, targetBundleID, unique)) matchedCount++;
             } catch (e) { /* ignore */ }
           }
           if (lineCount % 2000 === 0) {
@@ -455,8 +486,12 @@ fileInput.addEventListener("change", function(event) {
   var file = event.target.files[0];
   if (!file) return;
   file.text().then(function(text) {
-    var uniqueIDs = extractUniqueIdentifiers(text);
+    var report = analyzeReport(text);
+    var uniqueIDs = report.networkIdentifiers;
     bundleInput.innerHTML = "";
+    if (uniqueIDs.length > 0) {
+      bundleInput.add(new Option("全部 App（合并所有网络请求）", "__ALL__"));
+    }
     for (var i = 0; i < uniqueIDs.length; i++) {
       var op = uniqueIDs[i];
       if (bundle[op]) {
@@ -466,9 +501,21 @@ fileInput.addEventListener("change", function(event) {
       }
     }
     if (uniqueIDs.length === 0) {
-      var opt = new Option("未找到应用，请确认文件格式", "");
+      var opt = new Option("未找到网络活动记录", "");
       opt.disabled = true;
       bundleInput.add(opt);
+    }
+    var s = report.stats;
+    logEl.value = "";
+    appendLog("报告检查：有效记录 " + s.lines + " 条；网络活动 " + s.network + " 条；权限/传感器访问 " + s.access + " 条；解析失败 " + s.invalid + " 条。");
+    appendLog("网络活动涉及 " + report.networkIdentifiers.length + " 个 App；权限访问涉及 " + report.accessIdentifiers.length + " 个 App。");
+    if (s.network === 0) {
+      appendLog("警告：这个文件没有 type=networkActivity / domain 记录，因此无法提取任何网络请求。当前下拉列表不会再把权限访问 App 误当成网络请求 App。");
+      statusEl.textContent = "文件中没有网络活动记录，请重新从 iPhone 的 App 隐私报告页面导出";
+    } else {
+      statusEl.textContent = "已识别 " + report.networkIdentifiers.length + " 个有网络活动的 App";
+      bundleInput.value = "__ALL__";
+      updateOutputName();
     }
   }).catch(function(err) {
     console.error("读取文件失败：", err);
